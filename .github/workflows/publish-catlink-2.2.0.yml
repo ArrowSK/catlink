@@ -1,0 +1,27 @@
+name: Publish CATLINK v2.2.0
+on:
+  push:
+    branches: ['release/v2.2.0']
+    paths: ['.github/workflows/publish-catlink-2.2.0.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'ArrowSK/catlink'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Require successful validation and publish immutable main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh run watch 47573793104 --repo ArrowSK/catlink --exit-status --interval 5
+          test "$(gh run view 47573793104 --repo ArrowSK/catlink --json headSha --jq .headSha)" = '45d901f2c46af6e0f8d60edb37163a8edb0f27a4'
+          gh release create v2.2.0 \
+            --repo ArrowSK/catlink \
+            --target 45d901f2c46af6e0f8d60edb37163a8edb0f27a4 \
+            --title 'CATLINK 2.2.0' \
+            --notes 'Fresh 2 Standard monitoring and opt-in feeding controls. Main controls reported working by the device owner on V01.39 with beta.2. New indicator On/Off select and dynamic notification preferences honor server permissions; these new writes still require hardware validation. Intake is raw telemetry, not a verified daily mass. Calibration and maintenance remain experimental. No automatic write replay or setup commands. Prior releases remain available for rollback. See README and docs/fresh2-controls.md for scope and limitations.'
