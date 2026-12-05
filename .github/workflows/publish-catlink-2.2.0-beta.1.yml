@@ -1,0 +1,24 @@
+name: Publish CATLINK v2.2.0-beta.1
+on:
+  push:
+    branches: ['release/v2.2.0-beta.1']
+    paths: ['.github/workflows/publish-catlink-2.2.0-beta.1.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'ArrowSK/catlink'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the validated main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v2.2.0-beta.1 \
+            --repo ArrowSK/catlink \
+            --target d85fb91cfa71c0b678d18049144ecd8894c6cbc5 \
+            --title 'CATLINK 2.2.0 Beta 1' \
+            --prerelease \
+            --notes 'Extended read-only Fresh 2 monitoring, metric/imperial bowl weight source selection, entity-domain compatibility, and authentication fixes. 315 regression tests passed before release metadata update; final validation succeeded. Set the verified API source unit in integration options. Feeding controls remain unverified and are not enabled. Existing schedules are unchanged.'
