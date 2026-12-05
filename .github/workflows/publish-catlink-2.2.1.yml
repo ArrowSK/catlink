@@ -1,0 +1,25 @@
+name: Publish CATLINK v2.2.1
+on:
+  push:
+    branches: ['release/v2.2.1']
+    paths: ['.github/workflows/publish-catlink-2.2.1.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'ArrowSK/catlink'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Validate, fast-forward main, and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh run watch 47574793243 --repo ArrowSK/catlink --exit-status --interval 5
+          test "$(gh run view 47574793243 --repo ArrowSK/catlink --json headSha --jq .headSha)" = '906820508d53eff114c3582e71f5416748d7b67c'
+          test "$(gh api repos/ArrowSK/catlink/git/ref/heads/main --jq .object.sha)" = '45d901f2c46af6e0f8d60edb37163a8edb0f27a4'
+          gh api --method PATCH repos/ArrowSK/catlink/git/refs/heads/main -f sha=906820508d53eff114c3582e71f5416748d7b67c -F force=false --silent
+          gh release create v2.2.1 --repo ArrowSK/catlink --target 906820508d53eff114c3582e71f5416748d7b67c --title 'CATLINK 2.2.1' --notes 'Adds a native Home Assistant on/off light entity for the Fresh 2 indicator, using the existing experimental opt-in and device read-back. Retains the select entity for compatibility. No brightness or color control. The indicator on response code and physical actuation still require device verification. Upstream contribution branch unchanged.'
