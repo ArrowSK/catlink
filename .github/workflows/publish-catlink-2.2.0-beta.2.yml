@@ -1,0 +1,28 @@
+name: Publish CATLINK v2.2.0-beta.2
+on:
+  push:
+    branches: ['release/v2.2.0-beta.2']
+    paths: ['.github/workflows/publish-catlink-2.2.0-beta.2.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'ArrowSK/catlink'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Require successful validation and publish immutable main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh run watch 47568440275 --repo ArrowSK/catlink --exit-status --interval 5
+          test "$(gh run view 47568440275 --repo ArrowSK/catlink --json headSha --jq .headSha)" = 'bb051c9ee60eaa102077fb28343a702de0392842'
+          gh release create v2.2.0-beta.2 \
+            --repo ArrowSK/catlink \
+            --target bb051c9ee60eaa102077fb28343a702de0392842 \
+            --title 'CATLINK 2.2.0 Beta 2' \
+            --prerelease \
+            --notes 'Opt-in experimental Fresh 2 Standard controls for supervised hardware validation. Manual dispense, feeding mode, settings, schedule controls, child lock, night interval and maintenance actions. Existing monitoring and weight conversion preserved. Enable Experimental Fresh 2 device controls in integration options. No automatic commands on setup or automatic replay of writes. Hardware writes are not yet verified; inspect app and physical result before retrying. Previous beta remains available for rollback. Software rollback does not revert device settings. Indicator and notification setters remain incomplete.'
