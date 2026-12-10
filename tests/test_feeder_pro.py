@@ -551,3 +551,58 @@ async def test_indicator_light_entity_commands(controlled_feeder):
     calls = controlled_feeder.account.request.await_args_list
     assert [call.args[1]["status"] for call in calls] == ["00", "02"]
     assert all(call.kwargs["_retry_auth"] is False for call in calls)
+
+
+@pytest.fixture
+def scheduled_atomic_feeder(controlled_feeder):
+    controlled_feeder.detail.update(currentModel=1, allTimingToggle=True,
+                                    foodOutStatus="IDLE", currentErrorType="NONE",
+                                    deviceErrorList=[])
+    controlled_feeder._read_timings = AsyncMock(return_value=[
+        {"enable": True, "num": 2, "hour": "08", "min": "00"}])
+    controlled_feeder._write = AsyncMock(return_value={"returnCode": 0})
+    return controlled_feeder
+
+
+async def test_atomic_explicit_portions_preserve_manual(scheduled_atomic_feeder):
+    d = scheduled_atomic_feeder
+    d.dispense_portions = 4
+    assert await d.dispense_explicit(2) is True
+    assert d.dispense_portions == 4
+    d._write.assert_awaited_once_with("v2/foodOut", {"foodOutNum": "2"})
+
+
+@pytest.mark.parametrize("value", [True, 0, 6, 1.5, "2", 2.0])
+async def test_atomic_invalid_portions(scheduled_atomic_feeder, value):
+    from homeassistant.exceptions import HomeAssistantError
+    with pytest.raises(HomeAssistantError):
+        await scheduled_atomic_feeder.dispense_explicit(value)
+    scheduled_atomic_feeder._write.assert_not_awaited()
+
+
+@pytest.mark.parametrize("changes", [
+    {"currentModel": 0}, {"allTimingToggle": False},
+    {"foodOutStatus": "UNKNOWN"}, {"currentErrorType": "MOTOR_ERROR"},
+    {"deviceErrorList": ["UNKNOWN"]},
+])
+async def test_atomic_rejects_unsafe_status(scheduled_atomic_feeder, changes):
+    from homeassistant.exceptions import HomeAssistantError
+    scheduled_atomic_feeder.detail.update(changes)
+    with pytest.raises(HomeAssistantError):
+        await scheduled_atomic_feeder.dispense_explicit(2)
+    scheduled_atomic_feeder._write.assert_not_awaited()
+
+
+async def test_atomic_requires_enabled_meal(scheduled_atomic_feeder):
+    from homeassistant.exceptions import HomeAssistantError
+    scheduled_atomic_feeder._read_timings.return_value = [{"enable": False, "num": 2}]
+    with pytest.raises(HomeAssistantError):
+        await scheduled_atomic_feeder.dispense_explicit(2)
+    scheduled_atomic_feeder._write.assert_not_awaited()
+
+
+async def test_atomic_ambiguous_never_retries(scheduled_atomic_feeder):
+    scheduled_atomic_feeder._write.side_effect = TimeoutError()
+    with pytest.raises(TimeoutError):
+        await scheduled_atomic_feeder.dispense_explicit(2)
+    scheduled_atomic_feeder._write.assert_awaited_once()

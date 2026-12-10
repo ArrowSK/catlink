@@ -110,3 +110,21 @@ fresh2_maintenance:
       description: Confirm that the feeder is ready for this physical maintenance operation.
       selector:
         boolean:
+
+fresh2_dispense_portions:
+  name: Fresh 2 explicit supplemental dispensing
+  description: Experimental. Dispense an explicit number of portions without changing the manual quantity. Requires enabled native Scheduled mode, an enabled meal and healthy idle status. Response acknowledges cloud acceptance only. Never retry an uncertain outcome.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: catlink
+    portions:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 5
+          step: 1
+          mode: box

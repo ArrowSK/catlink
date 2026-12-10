@@ -171,6 +171,26 @@ class FeederProControls:
             # Cloud acknowledgement does not prove physical dispensing.
             return True
 
+    async def dispense_explicit(self, portions):
+        """One explicit supplemental request, preserving the manual quantity."""
+        if type(portions) is not int or not 1 <= portions <= 5:
+            raise HomeAssistantError("Expected 1–5 whole portions")
+        async with self._control_lock:
+            detail = await self._fresh_detail()
+            if self.feeding_mode != "Scheduled" or self.schedules_enabled is not True:
+                raise HomeAssistantError("Enabled native Scheduled mode required")
+            if (detail.get("foodOutStatus") != "IDLE"
+                    or detail.get("currentErrorType") != "NONE"
+                    or detail.get("deviceErrorList") != []):
+                raise HomeAssistantError("Feeder idle and error-free status not established")
+            rows = await self._read_timings()
+            if not any(row.get("enable") is True
+                       and type(row.get("num")) is int and 1 <= row["num"] <= 5
+                       for row in rows):
+                raise HomeAssistantError("No enabled native meal verified")
+            await self._write("v2/foodOut", {"foodOutNum": str(portions)})
+            return True
+
     async def reset_desiccant(self):
         async with self._control_lock:
             await self._fresh_detail()
