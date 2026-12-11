@@ -46,12 +46,19 @@ def async_register_feeder_services(hass):
         return {"device_id": call.data["device_id"], "portions": portions,
                 "status": "acknowledged"}
 
+    async def read_schedule(call):
+        snapshot = await resolve(call).read_native_schedule()
+        return {**snapshot, "device_id": call.data["device_id"]}
+
     def strict_portions(value):
         if type(value) is not int or not 1 <= value <= 5:
             raise vol.Invalid("Expected 1–5 whole portions")
         return value
 
     schemas = {
+        "fresh2_read_native_schedule": (read_schedule, vol.Schema({
+            vol.Required("device_id"): cv.string,
+        })),
         "fresh2_dispense_portions": (dispense, vol.Schema({
             vol.Required("device_id"): cv.string,
             vol.Required("portions"): strict_portions,
@@ -81,5 +88,5 @@ def async_register_feeder_services(hass):
             hass.services.async_register(
                 DOMAIN, name, handler, schema=schema,
                 supports_response=SupportsResponse.ONLY
-                if name == "fresh2_dispense_portions" else SupportsResponse.NONE,
+                if name in {"fresh2_dispense_portions", "fresh2_read_native_schedule"} else SupportsResponse.NONE,
             )

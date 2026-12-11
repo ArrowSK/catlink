@@ -606,3 +606,27 @@ async def test_atomic_ambiguous_never_retries(scheduled_atomic_feeder):
     with pytest.raises(TimeoutError):
         await scheduled_atomic_feeder.dispense_explicit(2)
     scheduled_atomic_feeder._write.assert_awaited_once()
+
+
+async def test_native_schedule_read_only(scheduled_atomic_feeder):
+    d = scheduled_atomic_feeder
+    d.detail.update(timezoneId="Europe/Budapest", foodLimitInTimingModel=100)
+    d._read_timings.return_value = [{"hour":"08","min":"00","num":2,
+                                     "enable":True,"repeat":"1,2,3,4,5,6,7"}]
+    result = await d.read_native_schedule()
+    assert result["timezone"] == "Europe/Budapest"
+    assert result["slots"] == [{"time":"08:00","portions":2,"enabled":True,
+                                "repeat":"1,2,3,4,5,6,7"}]
+    assert result["accounting_complete"] is False
+    d._write.assert_not_awaited()
+
+
+async def test_native_schedule_rejects_unknown_recurrence(scheduled_atomic_feeder):
+    from homeassistant.exceptions import HomeAssistantError
+    d = scheduled_atomic_feeder
+    d.detail["timezoneId"] = "Europe/Budapest"
+    d._read_timings.return_value = [{"hour":"08","min":"00","num":2,
+                                     "enable":True,"repeat":None}]
+    with pytest.raises(HomeAssistantError):
+        await d.read_native_schedule()
+    d._write.assert_not_awaited()

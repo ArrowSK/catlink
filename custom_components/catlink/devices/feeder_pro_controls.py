@@ -191,6 +191,40 @@ class FeederProControls:
             await self._write("v2/foodOut", {"foodOutNum": str(portions)})
             return True
 
+    async def read_native_schedule(self):
+        """Fresh cloud-reported schedule; no device settings are written."""
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+        async with self._control_lock:
+            started = datetime.now(timezone.utc).isoformat()
+            detail = await self._fresh_detail()
+            rows = await self._read_timings()
+            tz = detail.get("timezoneId")
+            try:
+                if not isinstance(tz, str) or not tz:
+                    raise ValueError()
+                ZoneInfo(tz)
+            except (ValueError, KeyError):
+                raise HomeAssistantError("Device timezone not established") from None
+            slots = []
+            seen = set()
+            for row in rows:
+                time = self._checked_time(self._slot_time(row))
+                num, enabled, repeat = row.get("num"), row.get("enable"), row.get("repeat")
+                if (time in seen or type(num) is not int or not 1 <= num <= 5
+                        or type(enabled) is not bool or not isinstance(repeat, str)
+                        or not re.fullmatch(r"[1-7](?:,[1-7]){0,6}", repeat)
+                        or len(set(repeat.split(","))) != len(repeat.split(","))):
+                    raise HomeAssistantError("Native schedule row ambiguous")
+                seen.add(time)
+                slots.append({"time": time, "portions": num, "enabled": enabled,
+                              "repeat": repeat})
+            return {"timestamp": started, "timezone": tz,
+                    "mode": self.feeding_mode, "enabled": self.schedules_enabled,
+                    "scheduled_limit": self.scheduled_dispensing_limit,
+                    "slots": slots, "accounting_complete": False,
+                    "accounting_reason": "complete_dispensing_history_unverified"}
+
     async def reset_desiccant(self):
         async with self._control_lock:
             await self._fresh_detail()

@@ -128,3 +128,13 @@ fresh2_dispense_portions:
           max: 5
           step: 1
           mode: box
+
+fresh2_read_native_schedule:
+  name: Fresh 2 read native schedule
+  description: Read current cloud-reported native schedule without changing settings. Does not verify offline feeding or complete accounting.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: catlink
